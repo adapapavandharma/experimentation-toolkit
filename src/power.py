@@ -1,4 +1,4 @@
-﻿"""
+"""
 Sample size and power for A/B tests.
 
 The calculation everybody looks up and half of everybody gets wrong, usually in
