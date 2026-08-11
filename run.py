@@ -198,7 +198,7 @@ def main() -> int:
     _fig_simpson(s)
 
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "results.json").write_text(json.dumps(results, indent=2, default=float))
+    (OUT / "results.json").write_text(json.dumps(results, indent=2, default=float), encoding="utf-8")
     power_table.to_csv(OUT / "power_table.csv", index=False)
     peek_table.to_csv(OUT / "peeking_table.csv", index=False)
     cuped_table.to_csv(OUT / "cuped_table.csv", index=False)
