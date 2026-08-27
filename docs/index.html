@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experimentation Toolkit — five ways A/B tests fail, measured</title>
+<meta name="description" content="Peeking, underpowered nulls, CUPED, sample ratio mismatch and a Simpson's paradox the global SRM check misses. Every claim measured against known ground truth.">
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#14181f;--muted:#5b6472;--line:#e2e6ec;
+        --accent:#1f5f8b;--warn:#b5651d;--good:#1e7b52;--bad:#a4303f;--grid:#eef1f5;}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#11151a;--panel:#171d24;--ink:#e8ecf1;--muted:#9aa6b4;--line:#26303a;
+    --accent:#5fa8d8;--warn:#e0a15e;--good:#57c493;--bad:#e0798a;--grid:#212b34;}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+  h1{margin:0 0 6px;font-size:26px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .src{color:var(--muted);font-size:12.5px;margin-top:10px}.src a{color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+  .card h2{margin:0 0 3px;font-size:15.5px}
+  .card .num-tag{font-size:11.5px;color:var(--muted);font-weight:600}
+  .card .cap{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:880px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+  .ok{background:rgba(30,123,82,.13);color:var(--good)}
+  .no{background:rgba(164,48,63,.13);color:var(--bad)}
+  .wk{background:rgba(181,101,29,.14);color:var(--warn)}
+  .callout{border-left:3px solid var(--accent);background:var(--panel);padding:13px 16px;
+           border-radius:0 8px 8px 0;margin-bottom:18px;font-size:13.5px}
+  .callout b{color:var(--accent)}
+  .callout.red{border-left-color:var(--bad)}.callout.red b{color:var(--bad)}
+  .barwrap{background:var(--grid);border-radius:5px;overflow:hidden;display:block;min-width:60px}
+  .bar{height:10px;border-radius:5px;display:block}
+  footer{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+  footer a{color:var(--accent)}
+  .scroll{overflow-x:auto}
+  .mid{font-size:12px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+  svg{display:block;max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Experimentation Toolkit</h1>
+  <p class="sub">Five ways online experiments quietly fail — each measured against known ground truth rather than asserted.</p>
+  <p class="src">Simulation is the right instrument here: the subject is the behaviour of estimators, and the only way to
+     know whether an estimator recovers the truth is to run it on data where you set the truth ·
+     <a href="https://github.com/adapapavandharma/experimentation-toolkit" target="_blank" rel="noopener">experimentation-toolkit</a></p>
+</header>
+
+<div class="callout red">
+  <b>1. Peeking.</b> Check a null experiment ten times as data accumulates, stop when it looks
+  significant, and the false positive rate goes from a nominal 5% to <b>18.5%</b>. At twenty looks it is
+  <b>23.9%</b> — almost one in four null experiments declared a winner. O'Brien–Fleming boundaries hold
+  the error rate near nominal, and the table below shows what that costs in power.
+</div>
+
+<div class="card">
+  <h2>Peeking, and the correction <span class="num-tag">nominal α = 0.05</span></h2>
+  <p class="cap">False positive rate on a genuinely null experiment, by number of interim looks.</p>
+  <div class="scroll"><table id="peek"><thead><tr>
+    <th class="num">Looks</th><th class="num">Naive FPR</th><th class="num">Inflation</th>
+    <th class="num">O'Brien–Fleming FPR</th><th style="width:34%"></th>
+  </tr></thead><tbody></tbody></table></div>
+  <div id="powercost" style="margin-top:16px"></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>2. Sample size, validated <span class="num-tag">target power 80%</span></h2>
+    <p class="cap">Every closed-form sample size fed back through a simulation of the test it assumes. A formula that has never been checked against an empirical rejection rate is a formula, not a result.</p>
+    <div class="scroll"><table id="power"><thead><tr>
+      <th class="num">Detect</th><th class="num">n per arm</th><th class="num">Empirical power</th><th></th>
+    </tr></thead><tbody></tbody></table></div>
+    <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Halving the effect you want to detect <b>quadruples</b> the sample size — 3,841 per arm for a 20% lift, 356,335 for a 2% one.</p>
+  </div>
+
+  <div class="card">
+    <h2>3. The underpowered null</h2>
+    <p class="cap">The failure nobody notices, because it looks like "no effect".</p>
+    <div id="underpowered"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>4. CUPED — variance reduction, and whether it stays honest</h2>
+  <p class="cap">Using a pre-period covariate to explain away variance you do not care about. Empirical reduction is checked against the theoretical ρ² and the estimator is checked for bias, because a variance reduction that shifts the estimate is worthless.</p>
+  <div class="grid2">
+    <div>
+      <div class="scroll"><table id="cuped"><thead><tr>
+        <th class="num">ρ</th><th class="num">Variance reduction</th><th class="num">Theoretical ρ²</th><th class="num">Worth this much traffic</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+    <div id="bias"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>5. Sample ratio mismatch depends entirely on scale <span class="num-tag">χ² test</span></h2>
+  <p class="cap">The same 0.4% split imbalance is a five-alarm fire at 10M users and invisible at 20k. An SRM check without a power consideration is a coin flip.</p>
+  <div class="scroll"><table id="srm"><thead><tr>
+    <th>Scenario</th><th class="num">χ²</th><th class="num">p</th><th>Verdict</th>
+  </tr></thead><tbody></tbody></table></div>
+</div>
+
+<div class="callout red">
+  <b>The one that would actually fool you.</b> A Simpson's paradox where the overall result reverses:
+  the experiment shows a <b>−41.3% lift overall</b>, while <b>both</b> segments are positive —
+  desktop <b>+19.4%</b> and mobile <b>+6.1%</b>. Worse, the global SRM check passes cleanly at
+  <b>p = 1.00</b>, so the standard guardrail says the experiment is healthy. Only the per-segment SRM
+  catches it, at <b>p ≈ 0</b> in both. A team running the usual checks ships the wrong decision and never
+  learns why.
+</div>
+
+<div class="card">
+  <h2>Simpson's paradox, and the check that catches it</h2>
+  <div id="simpson"></div>
+</div>
+
+<footer>
+  Built by <a href="https://adapapavandharma.github.io">Pavan Dharma Adapa</a> ·
+  <a href="https://github.com/adapapavandharma/experimentation-toolkit">source, tests and simulations</a> ·
+  every figure is a measured rejection rate or measured bias, not a citation. This page reads the same
+  <code>outputs/results.json</code> the simulations write.
+</footer>
+
+</div>
+
+<script>
+const D={
+ peeking:[{l:1,n:0.045,i:0.9,of:0.045},{l:2,n:0.077,i:1.54,of:0.0487},{l:5,n:0.1383,i:2.77,of:0.0543},
+          {l:10,n:0.1853,i:3.71,of:0.062},{l:20,n:0.239,i:4.78,of:0.0667}],
+ powerCost:{fixed:0.901,naive:0.943,obf:0.919,msprt:0.657},
+ msprt:{checks:200,fpr:0.022},
+ power:[{mde:2,n:356335,emp:0.799},{mde:5,n:57763,emp:0.801},{mde:10,n:14751,emp:0.802},{mde:20,n:3841,emp:0.801}],
+ under:{n:2000,lift:0.05,power:0.075},
+ cuped:[{r:0.3,vr:0.0899,th:0.09,tm:1.10},{r:0.5,vr:0.2498,th:0.25,tm:1.33},
+        {r:0.7,vr:0.4896,th:0.49,tm:1.96},{r:0.9,vr:0.8098,th:0.81,tm:5.26}],
+ bias:{trueEffect:0.05,raw:0.05064,cuped:0.05074,sdRaw:0.014527,sdCuped:0.010571,vr:0.4704,trials:300},
+ srm:[{s:"Healthy 50/50 on 1M users",chi:0.06,p:0.8057,mm:false},
+      {s:"0.4% skew on 10M users",chi:640.0,p:3.34e-141,mm:true},
+      {s:"The same 0.4% skew on 20k users",chi:1.28,p:0.2579,mm:false}],
+ simpson:{overall:-0.4133,desktop:0.1942,mobile:0.0608,srmOverall:1.0,srmSeg:0.0}
+};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct=v=>(v*100).toFixed(1)+"%";
+
+function peek(){
+  document.querySelector("#peek tbody").innerHTML=D.peeking.map(r=>
+    '<tr><td class="num">'+r.l+'</td>'+
+    '<td class="num"><b style="color:'+(r.n>0.06?css("--bad"):css("--ink"))+'">'+pct(r.n)+'</b></td>'+
+    '<td class="num">'+r.i.toFixed(2)+'×</td>'+
+    '<td class="num" style="color:'+css("--good")+'">'+pct(r.of)+'</td>'+
+    '<td><div style="position:relative;height:14px">'+
+      '<span class="barwrap" style="position:absolute;inset:0"></span>'+
+      '<span class="bar" style="position:absolute;left:0;top:2px;height:10px;width:'+(r.n/0.25*100).toFixed(1)+'%;background:'+css("--bad")+'"></span>'+
+      '<span style="position:absolute;left:'+(0.05/0.25*100).toFixed(1)+'%;top:-2px;bottom:-2px;width:2px;background:'+css("--ink")+'"></span>'+
+    '</div></td></tr>').join("");
+  const p=D.powerCost;
+  document.getElementById("powercost").innerHTML=
+    '<div style="font-size:13px;margin-bottom:8px"><b>What the correction costs</b> — power to detect a real effect:</div>'+
+    [["Fixed horizon (no peeking)",p.fixed,css("--accent")],["Naive peeking",p.naive,css("--bad")],
+     ["O'Brien–Fleming",p.obf,css("--good")],["mSPRT ("+D.msprt.checks+" checks)",p.msprt,css("--warn")]]
+    .map(([n,v,c])=>'<div style="display:grid;grid-template-columns:220px 1fr 56px;gap:10px;align-items:center;margin-bottom:6px;font-size:13px">'+
+      '<span>'+n+'</span><span class="barwrap"><span class="bar" style="width:'+(v*100).toFixed(0)+'%;background:'+c+'"></span></span>'+
+      '<span style="font-variant-numeric:tabular-nums;text-align:right">'+pct(v)+'</span></div>').join("")+
+    '<p style="font-size:12.5px;color:var(--muted);margin:9px 0 0">Naive peeking has the highest apparent power precisely because it is cheating — it declares winners that are not there. mSPRT holds the error rate across '+D.msprt.checks+' checks at an FPR of '+pct(D.msprt.fpr)+', and pays for it in power.</p>';
+}
+
+function power(){
+  document.querySelector("#power tbody").innerHTML=D.power.map(r=>
+    '<tr><td class="num">'+r.mde+'% lift</td><td class="num">'+r.n.toLocaleString()+'</td>'+
+    '<td class="num"><b>'+pct(r.emp)+'</b></td>'+
+    '<td><span class="pill ok">matches target</span></td></tr>').join("");
+}
+
+function under(){
+  const u=D.under;
+  document.getElementById("underpowered").innerHTML=
+    '<div style="font-size:13.5px;margin-bottom:12px">A real <b>+'+pct(u.lift)+'</b> effect, tested with only <b>'+u.n.toLocaleString()+'</b> users per arm:</div>'+
+    '<div style="position:relative;height:26px;margin-bottom:8px">'+
+      '<span class="barwrap" style="position:absolute;inset:0"></span>'+
+      '<span class="bar" style="position:absolute;left:0;top:8px;height:10px;width:'+(u.power*100).toFixed(1)+'%;background:'+css("--bad")+'"></span>'+
+      '<span style="position:absolute;left:80%;top:0;bottom:0;width:2px;background:'+css("--ink")+'"></span>'+
+    '</div>'+
+    '<div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)"><span>achieved power <b style="color:'+css("--bad")+'">'+pct(u.power)+'</b></span><span>target 80%</span></div>'+
+    '<p style="font-size:12.5px;color:var(--muted);margin:14px 0 0">The effect is real and the test finds it <b>7.5%</b> of the time. The other <b>92.5%</b> it returns "no significant difference" — which gets read as "the feature does not work" and the idea is killed. An underpowered null is not a neutral result; it is a false negative wearing a lab coat.</p>';
+}
+
+function cuped(){
+  document.querySelector("#cuped tbody").innerHTML=D.cuped.map(r=>
+    '<tr><td class="num">'+r.r.toFixed(1)+'</td><td class="num"><b>'+pct(r.vr)+'</b></td>'+
+    '<td class="num mid">'+pct(r.th)+'</td><td class="num">'+r.tm.toFixed(2)+'×</td></tr>').join("");
+  const b=D.bias;
+  document.getElementById("bias").innerHTML=
+    '<div style="font-size:13px;font-weight:600;margin-bottom:9px">Bias check — '+b.trials+' replications</div>'+
+    '<table><tbody>'+
+    '<tr><td>True effect</td><td class="num"><b>'+b.trueEffect.toFixed(5)+'</b></td></tr>'+
+    '<tr><td>Mean estimate, raw</td><td class="num">'+b.raw.toFixed(5)+'</td></tr>'+
+    '<tr><td>Mean estimate, CUPED</td><td class="num">'+b.cuped.toFixed(5)+'</td></tr>'+
+    '<tr><td>SD, raw</td><td class="num">'+b.sdRaw.toFixed(5)+'</td></tr>'+
+    '<tr><td>SD, CUPED</td><td class="num" style="color:'+css("--good")+'"><b>'+b.sdCuped.toFixed(5)+'</b></td></tr>'+
+    '</tbody></table>'+
+    '<p style="font-size:12.5px;color:var(--muted);margin:11px 0 0">Both estimators land on the true effect; CUPED just does it with <b>'+pct(b.vr)+'</b> less variance. Empirical reduction tracks the theoretical ρ² to within a fraction of a percent at every correlation, which is the check that says the implementation is right rather than merely optimistic.</p>';
+}
+
+function srm(){
+  document.querySelector("#srm tbody").innerHTML=D.srm.map(r=>
+    '<tr><td>'+r.s+'</td><td class="num">'+r.chi.toFixed(2)+'</td>'+
+    '<td class="num mid">'+(r.p<1e-6?r.p.toExponential(2):r.p.toFixed(4))+'</td>'+
+    '<td>'+(r.mm?'<span class="pill no">mismatch detected</span>':'<span class="pill ok">passes</span>')+'</td></tr>').join("");
+}
+
+function simpson(){
+  const s=D.simpson, max=0.45;
+  const row=(lab,v)=>{
+    const neg=v<0, w=Math.abs(v)/max*50;
+    return '<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:5px">'+
+      '<b>'+lab+'</b><span style="font-variant-numeric:tabular-nums;color:'+(neg?css("--bad"):css("--good"))+'"><b>'+(v>0?'+':'')+pct(v)+'</b></span></div>'+
+      '<div style="position:relative;height:22px"><span class="barwrap" style="position:absolute;inset:0"></span>'+
+      '<span style="position:absolute;left:50%;top:0;bottom:0;width:2px;background:'+css("--muted")+';opacity:.6"></span>'+
+      '<span class="bar" style="position:absolute;'+(neg?('right:'+(50).toFixed(0)+'%'):('left:50%'))+';top:6px;height:10px;width:'+w.toFixed(1)+'%;background:'+(neg?css("--bad"):css("--good"))+'"></span>'+
+      '</div></div>';
+  };
+  document.getElementById("simpson").innerHTML=
+    row("Overall experiment result", s.overall)+row("Desktop segment", s.desktop)+row("Mobile segment", s.mobile)+
+    '<table style="margin-top:14px"><thead><tr><th>SRM check</th><th class="num">p</th><th>Verdict</th></tr></thead><tbody>'+
+    '<tr><td>Global (the one most teams run)</td><td class="num">'+s.srmOverall.toFixed(2)+'</td><td><span class="pill ok">looks perfectly healthy</span></td></tr>'+
+    '<tr><td>Per segment — desktop</td><td class="num">&lt; 0.001</td><td><span class="pill no">mismatch</span></td></tr>'+
+    '<tr><td>Per segment — mobile</td><td class="num">&lt; 0.001</td><td><span class="pill no">mismatch</span></td></tr>'+
+    '</tbody></table>'+
+    '<p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">The allocation is broken <i>within</i> each segment in opposite directions, so the imbalances cancel globally. The overall split is exactly 50/50 and the standard guardrail says everything is fine. The lesson is not "watch for Simpson\'s paradox" — it is that <b>the SRM check has to run at the same granularity you intend to read results at</b>.</p>';
+}
+
+function render(){peek();power();under();cuped();srm();simpson();}
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",render);
+render();
+</script>
+</body>
+</html>

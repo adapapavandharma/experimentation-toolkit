@@ -2,6 +2,8 @@
 
 [![tests](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml) [![python](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/) [![licence](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
 
+**[→ Open the interactive results](https://adapapavandharma.github.io/experimentation-toolkit/)** — peeking and its correction, validated sample sizes, CUPED with a bias check, SRM at three scales, and the Simpson's paradox the global check misses. No install.
+
 Five things that quietly break online experiments, each one demonstrated against known
 ground truth rather than asserted.
 
