@@ -1,6 +1,8 @@
 # Experimentation Toolkit — What Goes Wrong in A/B Tests, Measured
 
-[![tests](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml) [![python](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/) [![licence](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
+[![tests](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/adapapavandharma/experimentation-toolkit/actions/workflows/ci.yml) [![python](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+Developed with AI coding assistance (Claude Code).
 
 **[→ Open the interactive results](https://adapapavandharma.github.io/experimentation-toolkit/)** — peeking and its correction, validated sample sizes, CUPED with a bias check, SRM at three scales, and the Simpson's paradox the global check misses. No install.
 
@@ -196,7 +198,7 @@ Deterministic given `SEED = 20260803`.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest tests/ -q          # 186 passed, 14 xfailed, ~11s
+pytest tests/ -q          # 206 passed, ~10s
 ```
 
 The suite checks the analytical content, not that the functions return something. Sample
@@ -209,12 +211,11 @@ bound that diverges like √n still controls the error rate perfectly by never r
 
 Everything is hermetic and seeded — no network, no external data, no generated `outputs/`.
 
-The 14 xfails are one real defect, not a skipped test: **`mde_at_n` is optimistic.** It uses
-the null-hypothesis variance `2p(1−p)` for both the α and β terms, where
-`sample_size_proportion` correctly uses `p₁(1−p₁) + p₂(1−p₂)` for the β term. Below a 0.5
-baseline that understates the standard error, so the returned MDE does not actually achieve
-80% power — 73.2% at a 0.05 baseline with n = 2,000 — and the two functions do not invert
-each other. Exact at baseline 0.5, where `p(1−p)` is flat.
+`mde_at_n` is the exact inverse of `sample_size_proportion`. Both share one expression, and
+`mde_at_n` solves it numerically, because the alternative-hypothesis variance depends on the
+effect being solved for. The tests feed its answer back into `sample_size_proportion` and
+get the starting sample size back to within one user, and a simulated test at the returned
+MDE rejects about 80% of the time. No test is marked `xfail`.
 
 ## Stack
 
